@@ -1,6 +1,6 @@
 # PyInstaller spec — D365 Invoice → PDF UI
 # Build (จากโฟลเดอร์ invoice_bot/):   pyinstaller build.spec
-# Result:  dist/InvoiceBot.exe
+# Result:  dist/InvoiceBot_v<เวอร์ชัน>.exe  (เวอร์ชันอยู่ใน version.py)
 #
 # หมายเหตุ:
 # - ใช้เบราว์เซอร์ Microsoft Edge ที่ติดตั้งในเครื่อง (channel="msedge")
@@ -15,6 +15,11 @@ block_cipher = None
 
 # SPECPATH = โฟลเดอร์ของ spec นี้ (invoice_bot/) ; parent = repo root
 ROOT = os.path.dirname(SPECPATH)
+
+# อ่านเลขเวอร์ชันจาก version.py -> ชื่อไฟล์ InvoiceBot_v<เวอร์ชัน>.exe
+_ver = {}
+exec(open(os.path.join(SPECPATH, 'version.py'), encoding='utf-8').read(), _ver)
+VERSION = _ver['__version__']
 
 pw_datas, pw_binaries, pw_hidden = collect_all('playwright')
 
@@ -50,7 +55,7 @@ exe = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name='InvoiceBot',
+    name=f'InvoiceBot_v{VERSION}',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

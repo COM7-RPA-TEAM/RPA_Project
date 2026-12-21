@@ -10,7 +10,8 @@ View Invoice Form → Export เป็น PDF ลงเครื่อง ทำ
 | `run.py` | รันแบบ command line (อ่าน config จาก `.env` ที่ repo root) |
 | `ui.py` | หน้าจอ Desktop (Tkinter) สำหรับผู้ใช้ทั่วไป |
 | `run_ui.bat` | เปิด UI จาก source |
-| `build.spec` / `build.bat` | build เป็น `dist/InvoiceBot.exe` |
+| `version.py` | เลขเวอร์ชัน — ขยับก่อน build ทุกครั้ง |
+| `build.spec` / `build.bat` | build เป็น `dist/InvoiceBot_v<เวอร์ชัน>.exe` |
 | `Source/invoice_data.xlsx` | ไฟล์ข้อมูลตัวอย่าง (คอลัมน์ `InvoiceNumber`) |
 | `docs/` | คู่มือผู้ใช้ (PDF) + สคริปต์สร้างคู่มือ |
 
@@ -21,7 +22,8 @@ View Invoice Form → Export เป็น PDF ลงเครื่อง ทำ
 - เลือก **โฟลเดอร์ปลายทาง** · ปุ่ม Run/Stop + progress + log สด
 - ตัวเลือกขั้นสูง: Menu item, View option, เบราว์เซอร์, Headless, จำ session
 
-**Build .exe:** ดับเบิลคลิก `build.bat` → ได้ `dist/InvoiceBot.exe`
+**Build .exe:** ขยับเลขใน `version.py` → ดับเบิลคลิก `build.bat` → ได้ `dist/InvoiceBot_v<เวอร์ชัน>.exe`
+(ชื่อไฟล์มีเวอร์ชันเพื่อกันการรันไฟล์เก่า · เวอร์ชันโชว์ที่หัวหน้าต่างและบรรทัดแรกของ log)
 นำไปวางเครื่องที่มี **Microsoft Edge** ได้เลย (ไม่ต้องติดตั้งอะไร)
 > ⚠️ ใน .exe เลือกเบราว์เซอร์ได้เฉพาะ **Edge / Chrome** (ไม่ใช่ Chromium) ·
 > ตรวจสุขภาพ: `InvoiceBot.exe --selftest`
