@@ -86,6 +86,24 @@ class D365InvoiceBot(BasePlaywrightBot):
         except Exception as e:
             print(f"⚠️ [debug] บันทึก screenshot ไม่ได้: {e}")
 
+    def _debug_html(self, name):
+        """บันทึก HTML ของหน้าปัจจุบัน (ทำงานเฉพาะเมื่อ debug=True)"""
+        if not self.debug:
+            return
+        try:
+            safe = re.sub(r"[^A-Za-z0-9_.-]", "_", name)
+            path = os.path.join(self.debug_dir, f"{safe}.html")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(self.page.content())
+            print(f"📝 [debug] บันทึก HTML: {path}")
+        except Exception as e:
+            print(f"⚠️ [debug] บันทึก HTML ไม่ได้: {e}")
+
+    def _dlog(self, msg):
+        """log ขั้นตอนย่อยพร้อมเวลา (เฉพาะ debug) — ใช้ดูว่าค้างที่ขั้นไหน"""
+        if self.debug:
+            print(f"🐞 {time.strftime('%H:%M:%S')} {msg}")
+
     # ------------------------------------------------------------------ #
     #  Helper: เปิดหน้า List page ของ Invoice ด้วย Deep link               #
     # ------------------------------------------------------------------ #
@@ -143,17 +161,28 @@ class D365InvoiceBot(BasePlaywrightBot):
             #    D365 จำฟิลด์ที่เลือกครั้งก่อน (เช่น Currency) ถ้ากด Enter เฉยๆ
             #    จะกรองด้วยฟิลด์นั้นแล้วหาไม่เจอ จึงต้องคลิก option ที่ชื่อตรงตัว
             #    (เทียบชื่อก่อน ':' แบบ exact เพื่อไม่ให้ชนกับ "Invoice account"/"Invoice amount")
+            safe_inv = re.sub(r'[^A-Za-z0-9_.-]', '_', str(invoice_number))
             for attempt in (1, 2):
-                qf.click()
-                qf.fill("")
-                qf.press_sequentially(str(invoice_number), delay=50)
+                self._dlog(f"[filter {attempt}] คลิกช่อง Quick Filter")
+                qf.click(timeout=10000)
+                qf.fill("", timeout=10000)
+                self._dlog(f"[filter {attempt}] พิมพ์เลขที่ {invoice_number}")
+                qf.press_sequentially(str(invoice_number), delay=50, timeout=15000)
                 self.page.wait_for_timeout(800)
+                self._debug_shot(f"01a_typed_{safe_inv}_{attempt}")
+                self._debug_html(f"01a_typed_{safe_inv}_{attempt}")
+                self._dlog(f"[filter {attempt}] เลือกฟิลด์ '{self.filter_field}' ใน dropdown")
                 if not self._select_quick_filter_field(self.filter_field):
                     print(f"⚠️ เลือกฟิลด์ '{self.filter_field}' ใน Quick Filter ไม่ได้ — กด Enter แทน")
-                    qf.press("Enter")
-                self.page.wait_for_load_state("networkidle")
+                    qf.press("Enter", timeout=10000)
+                self._dlog(f"[filter {attempt}] รอหน้าโหลด (networkidle)")
+                try:
+                    self.page.wait_for_load_state("networkidle", timeout=20000)
+                except Exception:
+                    print("⚠️ รอ networkidle เกิน 20 วินาที — ทำต่อ")
                 self.page.wait_for_timeout(3000)
-                self._debug_shot(f"01b_filtered_{re.sub(r'[^A-Za-z0-9_.-]', '_', str(invoice_number))}_{attempt}")
+                self._debug_shot(f"01b_filtered_{safe_inv}_{attempt}")
+                self._dlog(f"[filter {attempt}] ตรวจหาแถวในกริด")
 
                 found = self._row_exists(invoice_number)
                 if found:
@@ -188,19 +217,42 @@ class D365InvoiceBot(BasePlaywrightBot):
                     options.first.wait_for(state="visible", timeout=3000)
                 except Exception:
                     continue
-                for i in range(options.count()):
+                n = options.count()
+                self._dlog(f"dropdown selector {sel!r}: พบ {n} option")
+                seen = []
+                for i in range(min(n, 40)):
                     opt = options.nth(i)
                     try:
                         if not opt.is_visible():
                             continue
-                        text = (opt.inner_text() or "").strip()
+                        text = (opt.inner_text(timeout=2000) or "").strip()
                     except Exception:
                         continue
+                    seen.append(text.replace("\n", " "))
                     label = text.split(":", 1)[0].strip().lower()
                     if label == target:
-                        opt.click()
+                        self._dlog(f"คลิก option: {text!r}")
+                        opt.click(timeout=10000)
                         print(f"✔️ Quick Filter ใช้ฟิลด์: {text}")
                         return True
+                self._dlog(f"ไม่มี option ที่ชื่อ '{field_label}' — ที่เห็น: {seen}")
+
+            # Fallback: หาจากข้อความโดยตรง  ^Invoice: "...   (ไม่พึ่ง role ของ element)
+            pattern = re.compile(r'^\s*' + re.escape(field_label.strip()) + r'\s*:\s*"', re.I)
+            cand = self.page.get_by_text(pattern)
+            n = cand.count()
+            self._dlog(f"fallback ค้นข้อความ '{field_label}: \"' พบ {n} element")
+            for i in range(min(n, 10)):
+                el = cand.nth(i)
+                try:
+                    if el.is_visible():
+                        text = (el.inner_text(timeout=2000) or "").strip()
+                        self._dlog(f"คลิก (fallback): {text!r}")
+                        el.click(timeout=10000)
+                        print(f"✔️ Quick Filter ใช้ฟิลด์: {text}")
+                        return True
+                except Exception:
+                    continue
         except Exception as e:
             print(f"⚠️ เลือกฟิลด์ Quick Filter ผิดพลาด: {e}")
         return False

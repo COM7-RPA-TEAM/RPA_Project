@@ -182,6 +182,10 @@ class InvoiceBotUI:
         self.session_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(adv, text="จำ session (ข้าม MFA รอบถัดไป)", variable=self.session_var)\
             .grid(row=1, column=3, sticky="w", padx=6, pady=3)
+        self.debug_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(adv, text="Debug (เก็บ screenshot/HTML ทุกขั้นไว้ที่ <โฟลเดอร์ปลายทาง>\\_debug)",
+                        variable=self.debug_var)\
+            .grid(row=2, column=0, columnspan=4, sticky="w", padx=6, pady=3)
         r += 1
 
         # --- Run / Stop ---
@@ -288,6 +292,7 @@ class InvoiceBotUI:
             channel=CHANNELS.get(self.channel_var.get(), "msedge"),
             headless=self.headless_var.get(),
             use_session=self.session_var.get(),
+            debug=self.debug_var.get(),
             excel_file=excel_file, invoice_list=invoice_list,
         )
         self.worker = threading.Thread(target=self._run_worker, args=(cfg,), daemon=True)
@@ -311,6 +316,7 @@ class InvoiceBotUI:
                 view_option=cfg["view_option"], invoice_column=cfg["invoice_column"],
                 download_dir=cfg["download_dir"], channel=cfg["channel"],
                 headless=cfg["headless"], slow_mo=600, close_delay=2,
+                debug=cfg["debug"],
                 auth_state_path=AUTH_STATE_FILE if cfg["use_session"] else None,
                 stop_event=self.stop_event, on_progress=self._on_progress,
             )
@@ -376,6 +382,7 @@ class InvoiceBotUI:
             self.channel_var.set(s.get("channel_label", self.channel_var.get()))
             self.headless_var.set(s.get("headless", False))
             self.session_var.set(s.get("use_session", True))
+            self.debug_var.set(s.get("debug", False))
         except Exception:
             pass
 
@@ -389,6 +396,7 @@ class InvoiceBotUI:
                 "channel_label": self.channel_var.get(),
                 "headless": self.headless_var.get(),
                 "use_session": self.session_var.get(),
+                "debug": self.debug_var.get(),
             }  # หมายเหตุ: ไม่บันทึกรหัสผ่านลงไฟล์เพื่อความปลอดภัย
             with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
