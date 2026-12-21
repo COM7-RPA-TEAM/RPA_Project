@@ -139,28 +139,71 @@ class D365InvoiceBot(BasePlaywrightBot):
                 print("⚠️ ไม่พบช่อง Quick Filter — ลองค้นจากกริดโดยตรง")
                 return self._row_exists(invoice_number)
 
-            # 2. พิมพ์เลขที่ Invoice แล้วกด Enter
-            #    หมายเหตุ: ปล่อยให้ Quick Filter กรองคอลัมน์เริ่มต้น (Invoice = คอลัมน์แรก)
-            #    ไม่คลิก listbox autocomplete เพราะคำว่า "Invoice" ชนกับ "Invoice account"
-            qf.click()
-            qf.fill("")
-            qf.press_sequentially(str(invoice_number), delay=50)
-            self.page.wait_for_timeout(600)
-            qf.press("Enter")
-            self.page.wait_for_load_state("networkidle")
-            self.page.wait_for_timeout(3000)
-            self._debug_shot(f"01b_filtered_{re.sub(r'[^A-Za-z0-9_.-]', '_', str(invoice_number))}")
+            # 2. พิมพ์เลขที่ Invoice แล้ว "เลือกฟิลด์ Invoice" ใน dropdown ให้ชัดเจน
+            #    D365 จำฟิลด์ที่เลือกครั้งก่อน (เช่น Currency) ถ้ากด Enter เฉยๆ
+            #    จะกรองด้วยฟิลด์นั้นแล้วหาไม่เจอ จึงต้องคลิก option ที่ชื่อตรงตัว
+            #    (เทียบชื่อก่อน ':' แบบ exact เพื่อไม่ให้ชนกับ "Invoice account"/"Invoice amount")
+            for attempt in (1, 2):
+                qf.click()
+                qf.fill("")
+                qf.press_sequentially(str(invoice_number), delay=50)
+                self.page.wait_for_timeout(800)
+                if not self._select_quick_filter_field(self.filter_field):
+                    print(f"⚠️ เลือกฟิลด์ '{self.filter_field}' ใน Quick Filter ไม่ได้ — กด Enter แทน")
+                    qf.press("Enter")
+                self.page.wait_for_load_state("networkidle")
+                self.page.wait_for_timeout(3000)
+                self._debug_shot(f"01b_filtered_{re.sub(r'[^A-Za-z0-9_.-]', '_', str(invoice_number))}_{attempt}")
 
-            found = self._row_exists(invoice_number)
-            if found:
-                print(f"✅ พบ Invoice {invoice_number} ในตารางแล้ว")
-            else:
-                print(f"⚠️ ไม่พบ Invoice {invoice_number} หลัง Filter")
-            return found
+                found = self._row_exists(invoice_number)
+                if found:
+                    print(f"✅ พบ Invoice {invoice_number} ในตารางแล้ว")
+                    return True
+                if attempt == 1:
+                    print(f"🔁 ยังไม่พบ Invoice {invoice_number} — ลอง Filter ใหม่อีกครั้ง")
+
+            print(f"⚠️ ไม่พบ Invoice {invoice_number} หลัง Filter")
+            return False
 
         except Exception as e:
             print(f"❌ เกิดข้อผิดพลาดขณะ Filter Invoice {invoice_number}: {e}")
             return False
+
+    def _select_quick_filter_field(self, field_label):
+        """
+        คลิก option ใน dropdown ของ Quick Filter ที่ชื่อฟิลด์ตรงกับ field_label แบบ exact
+        option มีข้อความรูปแบบ  <ชื่อฟิลด์>: "<ค่าที่พิมพ์>"  เช่น  Invoice: "SI25003160"
+        คืนค่า True ถ้าคลิกได้
+        """
+        target = field_label.strip().lower()
+        option_selectors = [
+            "[role='listbox'] [role='option']",
+            "ul[role='listbox'] li",
+            "[role='option']",
+        ]
+        try:
+            for sel in option_selectors:
+                options = self.page.locator(sel)
+                try:
+                    options.first.wait_for(state="visible", timeout=3000)
+                except Exception:
+                    continue
+                for i in range(options.count()):
+                    opt = options.nth(i)
+                    try:
+                        if not opt.is_visible():
+                            continue
+                        text = (opt.inner_text() or "").strip()
+                    except Exception:
+                        continue
+                    label = text.split(":", 1)[0].strip().lower()
+                    if label == target:
+                        opt.click()
+                        print(f"✔️ Quick Filter ใช้ฟิลด์: {text}")
+                        return True
+        except Exception as e:
+            print(f"⚠️ เลือกฟิลด์ Quick Filter ผิดพลาด: {e}")
+        return False
 
     def _row_exists(self, invoice_number):
         """
