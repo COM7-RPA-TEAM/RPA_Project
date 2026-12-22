@@ -374,7 +374,7 @@ class D365InvoiceBot(BasePlaywrightBot):
     def _save_download(self, download, invoice_number):
         """บันทึกอ็อบเจกต์ download ของ Playwright ลง download_dir"""
         safe = re.sub(r"[^A-Za-z0-9_.-]", "_", str(invoice_number))
-        target = os.path.join(self.download_dir, f"Invoice_{safe}.pdf")
+        target = os.path.join(self.download_dir, f"{safe}.pdf")
         download.save_as(target)
         return target
 
@@ -395,7 +395,7 @@ class D365InvoiceBot(BasePlaywrightBot):
                 if url and (".pdf" in url.lower() or url.startswith("blob:")
                             or "report" in url.lower()):
                     safe = re.sub(r"[^A-Za-z0-9_.-]", "_", str(invoice_number))
-                    target = os.path.join(self.download_dir, f"Invoice_{safe}.pdf")
+                    target = os.path.join(self.download_dir, f"{safe}.pdf")
                     # ดึงไฟล์ผ่าน request ของ context (แนบ cookie/session อัตโนมัติ)
                     try:
                         resp = self.context.request.get(url)

@@ -49,7 +49,7 @@ for line in [
     "✅ ใช้ session เดิมเข้าระบบสำเร็จ — ข้าม login/MFA",
     "🌟 (1/3) กำลังประมวลผล Invoice: SI24000001",
     "✅ พบ Invoice SI24000001 ในตารางแล้ว",
-    "📥 รับไฟล์ download อัตโนมัติ: Invoice_SI24000001.pdf",
+    "📥 รับไฟล์ download อัตโนมัติ: SI24000001.pdf",
 ]:
     app.log.insert("end", line + "\n")
 app.prog_var.set("1/3 ใบ")

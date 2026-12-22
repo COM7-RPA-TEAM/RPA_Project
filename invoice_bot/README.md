@@ -33,7 +33,7 @@ View Invoice Form → Export เป็น PDF ลงเครื่อง ทำ
 2. สร้าง `.env` ที่ **repo root** (ดูตารางด้านล่าง)
 3. `..\.venv\Scripts\python.exe run.py`
 4. ครั้งแรกยืนยัน MFA → session ถูกบันทึกที่ `invoice_bot/auth_state.json` รอบถัดไปข้ามให้
-5. ไฟล์ PDF ออกที่ `invoice_bot/Downloads/Invoices/Invoice_<เลขที่>.pdf`
+5. ไฟล์ PDF ออกที่ `invoice_bot/Downloads/Invoices/<เลขที่>.pdf`
 
 ## `.env` (วางที่ repo root)
 | ตัวแปร | ค่าปริยาย | ความหมาย |
