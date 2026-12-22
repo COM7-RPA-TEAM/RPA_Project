@@ -33,6 +33,7 @@ except Exception:
     pass
 
 from bot import D365InvoiceBot
+from version import __version__
 from d365_automation.excel_reader import ExcelReader
 
 
@@ -69,7 +70,7 @@ class _QueueWriter:
 class InvoiceBotUI:
     def __init__(self, root):
         self.root = root
-        root.title("D365 Invoice → PDF Bot")
+        root.title(f"D365 Invoice → PDF Bot  v{__version__}")
         root.geometry("900x760")
         root.minsize(780, 640)
 
@@ -277,6 +278,7 @@ class InvoiceBotUI:
         self._save_settings()
         self.stop_event.clear()
         self.log.delete("1.0", "end")
+        self._log(f"InvoiceBot v{__version__}\n")
         self.progress.configure(value=0, maximum=100)
         self.prog_var.set("กำลังเริ่ม…")
         self.run_btn.configure(state="disabled")
@@ -421,6 +423,7 @@ def _selftest():
     lines = []
     try:
         from playwright.sync_api import sync_playwright
+        lines.append(f"InvoiceBot v{__version__}")
         lines.append("import playwright: OK")
         with sync_playwright() as p:
             for ch in ("msedge", "chrome", None):
