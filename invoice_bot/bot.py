@@ -201,58 +201,41 @@ class D365InvoiceBot(BasePlaywrightBot):
     def _select_quick_filter_field(self, field_label):
         """
         คลิก option ใน dropdown ของ Quick Filter ที่ชื่อฟิลด์ตรงกับ field_label แบบ exact
-        option มีข้อความรูปแบบ  <ชื่อฟิลด์>: "<ค่าที่พิมพ์>"  เช่น  Invoice: "SI25003160"
+        โครงสร้างจริงของ D365:
+          <li role="option" class="quickFilter-listItem">
+            <span class="quickFilter-listFieldName">Invoice</span> "<span ...>SI25003160</span>"
+          </li>
+        เครื่องหมาย ':' ที่เห็นบนจอไม่ได้อยู่ในข้อความของ element จึงห้ามใช้ ':' แยกชื่อฟิลด์
         คืนค่า True ถ้าคลิกได้
         """
-        target = field_label.strip().lower()
-        option_selectors = [
-            "[role='listbox'] [role='option']",
-            "ul[role='listbox'] li",
-            "[role='option']",
-        ]
+        target = " ".join(field_label.split()).lower()
+        # :visible กันหยิบ dropdown ของฟอร์มอื่นที่ซ่อนอยู่ในหน้าเดียวกัน
+        options = self.page.locator(
+            "li.quickFilter-listItem:visible, [id$='QuickFilter_listbox'] [role='option']:visible"
+        )
         try:
-            for sel in option_selectors:
-                options = self.page.locator(sel)
-                try:
-                    options.first.wait_for(state="visible", timeout=3000)
-                except Exception:
-                    continue
-                n = options.count()
-                self._dlog(f"dropdown selector {sel!r}: พบ {n} option")
-                seen = []
-                for i in range(min(n, 40)):
-                    opt = options.nth(i)
-                    try:
-                        if not opt.is_visible():
-                            continue
-                        text = (opt.inner_text(timeout=2000) or "").strip()
-                    except Exception:
-                        continue
-                    seen.append(text.replace("\n", " "))
-                    label = text.split(":", 1)[0].strip().lower()
-                    if label == target:
-                        self._dlog(f"คลิก option: {text!r}")
-                        opt.click(timeout=10000)
-                        print(f"✔️ Quick Filter ใช้ฟิลด์: {text}")
-                        return True
-                self._dlog(f"ไม่มี option ที่ชื่อ '{field_label}' — ที่เห็น: {seen}")
+            options.first.wait_for(state="visible", timeout=5000)
+        except Exception:
+            self._dlog("dropdown ของ Quick Filter ไม่เปิดภายใน 5 วินาที")
+            return False
 
-            # Fallback: หาจากข้อความโดยตรง  ^Invoice: "...   (ไม่พึ่ง role ของ element)
-            pattern = re.compile(r'^\s*' + re.escape(field_label.strip()) + r'\s*:\s*"', re.I)
-            cand = self.page.get_by_text(pattern)
-            n = cand.count()
-            self._dlog(f"fallback ค้นข้อความ '{field_label}: \"' พบ {n} element")
-            for i in range(min(n, 10)):
-                el = cand.nth(i)
-                try:
-                    if el.is_visible():
-                        text = (el.inner_text(timeout=2000) or "").strip()
-                        self._dlog(f"คลิก (fallback): {text!r}")
-                        el.click(timeout=10000)
-                        print(f"✔️ Quick Filter ใช้ฟิลด์: {text}")
-                        return True
-                except Exception:
-                    continue
+        seen = []
+        try:
+            for i in range(options.count()):
+                opt = options.nth(i)
+                name_el = opt.locator(".quickFilter-listFieldName")
+                if name_el.count():
+                    name = name_el.first.inner_text(timeout=2000)
+                else:
+                    # เผื่อ D365 เปลี่ยน class: ตัดส่วน  : "ค่า"  หรือ  "ค่า"  ท้ายข้อความออก
+                    name = re.sub(r'\s*:?\s*".*$', "", opt.inner_text(timeout=2000), flags=re.S)
+                name = " ".join(name.split())
+                seen.append(name)
+                if name.lower() == target:
+                    opt.click(timeout=10000)
+                    print(f"✔️ Quick Filter ใช้ฟิลด์: {name}")
+                    return True
+            print(f"⚠️ ไม่มีฟิลด์ '{field_label}' ใน dropdown — ที่เห็น: {seen}")
         except Exception as e:
             print(f"⚠️ เลือกฟิลด์ Quick Filter ผิดพลาด: {e}")
         return False
