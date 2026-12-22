@@ -14,6 +14,10 @@ except Exception:
     pass
 
 
+# ฟอร์มที่พิมพ์ (เมนู View ใน D365) — ใช้ฟอร์มนี้เท่านั้น
+VIEW_OPTION = "Invoice/Receipt V2 (GI)"
+
+
 class D365InvoiceBot(BasePlaywrightBot):
     """
     คลาสบอท RPA สำหรับ "อ่าน Invoice ที่ระบุในไฟล์ Excel -> ค้นหา/Filter ใน D365 F&O
@@ -32,7 +36,6 @@ class D365InvoiceBot(BasePlaywrightBot):
                  menu_item="CustInvoiceJournal",
                  invoice_column="InvoiceNumber",
                  filter_field="Invoice",
-                 view_option="Invoice/Receipt (GI)",
                  download_dir="Downloads/Invoices",
                  slow_mo=1000, headless=False, debug=False, auth_state_path=None,
                  channel=None, stop_event=None, on_progress=None, close_delay=10):
@@ -42,7 +45,7 @@ class D365InvoiceBot(BasePlaywrightBot):
         self.menu_item = menu_item
         self.invoice_column = invoice_column
         self.filter_field = filter_field
-        self.view_option = view_option
+        self.view_option = VIEW_OPTION
         self.debug = debug
         # สำหรับการสั่งหยุดกลางคัน + รายงานความคืบหน้า (ใช้กับ UI)
         self.stop_event = stop_event
@@ -295,9 +298,11 @@ class D365InvoiceBot(BasePlaywrightBot):
 
             # 1. ให้แน่ใจว่าอยู่บนแท็บ Action Pane "Invoice" (กลุ่ม Document → ปุ่ม View)
             self._click_first_visible([
-                "li[role='tab']:has-text('Invoice')",
-                "[role='tab']:has-text('Invoice')",
-                "button:has-text('Invoice')",
+                # ต้องตรงชื่อ "Invoice" ทั้งคำ — ห้ามใช้ has-text เพราะจะไปโดนเมนูฟอร์มอื่น
+                # เช่น "Invoice/Receipt" หรือ "Generate intercompany invoice"
+                "button[id$='_Invoice_button']",
+                "[role='tab']:has(:text-is('Invoice'))",
+                "button:has(:text-is('Invoice'))",
             ], required=False)
             self.page.wait_for_timeout(800)
             self._debug_shot(f"02_{safe}_before_view")
@@ -314,22 +319,28 @@ class D365InvoiceBot(BasePlaywrightBot):
             self._debug_shot(f"03_{safe}_view_flyout")
 
             # 3. เลือกเอกสารที่จะดูจาก flyout — ต้อง match แบบ exact
-            #    เพราะมีทั้ง "Invoice/Receipt" และ "Invoice/Receipt (GI)"
+            #    เพราะมีทั้ง "Invoice/Receipt", "Invoice/Receipt (GI)" และ "Invoice/Receipt V2 (GI)"
+            #    (V2 อยู่ท้ายรายการ ต้องเลื่อน dropdown ลงไปหา)
             #    เตรียมดักทั้งกรณีเปิด tab ใหม่ (PDF) และกรณี trigger download ไว้ก่อนคลิก
-            menu = self.page.get_by_text(self.view_option, exact=True).first
-            try:
-                expect(menu).to_be_visible(timeout=8000)
-            except Exception:
+            menu = self._scroll_flyout_to(self.view_option)
+            if menu is None:
                 print(f"❌ หาเมนู '{self.view_option}' ใน flyout ไม่เจอ")
                 self._debug_shot(f"03b_{safe}_flyout_miss")
                 return False
+
+            # ยืนยันชื่อเมนูจริงบนหน้าจอก่อนคลิก — ถ้าไม่ใช่ฟอร์มที่กำหนดให้หยุด ไม่พิมพ์ฟอร์มอื่นแทน
+            actual = " ".join(menu.inner_text(timeout=5000).split())
+            if actual != self.view_option:
+                print(f"❌ เมนูที่พบคือ '{actual}' ไม่ใช่ '{self.view_option}' — ไม่พิมพ์ใบนี้")
+                return False
+            self._debug_shot(f"03c_{safe}_form_selected")
 
             # ดัก download อัตโนมัติผ่าน event listener (ตั้งไว้ก่อนคลิก)
             self._current_invoice = invoice_number
             self._last_download_path = None
 
             menu.click()
-            print(f"🧾 เลือกเมนู: {self.view_option} — กำลัง generate report...")
+            print(f"🧾 เลือกเมนู: {actual} — กำลัง generate report...")
             self._wait_processing_done()
             self._handle_print_dialog()      # เผื่อมี Print destination dialog
             self._wait_processing_done()
@@ -355,6 +366,32 @@ class D365InvoiceBot(BasePlaywrightBot):
         except Exception as e:
             print(f"❌ เกิดข้อผิดพลาดขณะ Export PDF ของ Invoice {invoice_number}: {e}")
             return False
+
+    def _scroll_flyout_to(self, label, max_scrolls=20):
+        """
+        เลื่อน dropdown ของปุ่ม View ลงด้วยล้อเมาส์จนเห็นเมนูชื่อ label (ตรงทั้งคำ)
+        รองรับกรณีที่ D365 โหลดรายการท้ายๆ เมื่อเลื่อนลงเท่านั้น
+        คืน locator ของเมนู หรือ None ถ้าเลื่อนจนสุดแล้วไม่พบ
+        """
+        target = self.page.get_by_text(label, exact=True).locator("visible=true")
+        # วางเมาส์บนรายการแรกๆ ของ dropdown เพื่อให้ล้อเมาส์เลื่อนเฉพาะ dropdown
+        anchor = self.page.get_by_text(
+            re.compile(r"^\s*Invoice/(Receipt|Tax)\b.*$")).locator("visible=true").first
+        try:
+            anchor.wait_for(state="visible", timeout=8000)
+            anchor.hover(timeout=5000)
+        except Exception:
+            print("⚠️ ไม่เห็นรายการใน dropdown ของปุ่ม View")
+        for i in range(max_scrolls + 1):
+            if target.count():
+                menu = target.first
+                menu.scroll_into_view_if_needed(timeout=5000)
+                print(f"🖱️ พบเมนู '{label}' ใน dropdown (เลื่อนลง {i} ครั้ง)")
+                return menu
+            if i < max_scrolls:
+                self.page.mouse.wheel(0, 150)
+                self.page.wait_for_timeout(300)
+        return None
 
     def _wait_processing_done(self, timeout=90000):
         """รอ dialog 'Processing operation - Show invoice' ปรากฏแล้วหายไป (report gen เสร็จ)"""
