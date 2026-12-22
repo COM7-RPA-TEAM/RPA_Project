@@ -32,7 +32,7 @@ try:
 except Exception:
     pass
 
-from bot import D365InvoiceBot
+from bot import D365InvoiceBot, VIEW_OPTION
 from version import __version__
 from d365_automation.excel_reader import ExcelReader
 
@@ -168,9 +168,8 @@ class InvoiceBotUI:
         self.menu_var = tk.StringVar(value="CustInvoiceJournal")
         ttk.Entry(adv, textvariable=self.menu_var).grid(row=0, column=1, sticky="ew", padx=6, pady=3)
 
-        ttk.Label(adv, text="View option:").grid(row=0, column=2, sticky="w", padx=6, pady=3)
-        self.view_var = tk.StringVar(value="Invoice/Receipt (GI)")
-        ttk.Entry(adv, textvariable=self.view_var).grid(row=0, column=3, sticky="ew", padx=6, pady=3)
+        ttk.Label(adv, text="ฟอร์มที่พิมพ์:").grid(row=0, column=2, sticky="w", padx=6, pady=3)
+        ttk.Label(adv, text=VIEW_OPTION).grid(row=0, column=3, sticky="ew", padx=6, pady=3)
 
         ttk.Label(adv, text="เบราว์เซอร์:").grid(row=1, column=0, sticky="w", padx=6, pady=3)
         self.channel_var = tk.StringVar(value="Microsoft Edge (แนะนำ)")
@@ -288,7 +287,6 @@ class InvoiceBotUI:
             url=url, email=email, pwd=pwd,
             company=self.company_var.get().strip() or "gi",
             menu_item=self.menu_var.get().strip() or "CustInvoiceJournal",
-            view_option=self.view_var.get().strip() or "Invoice/Receipt (GI)",
             invoice_column=self.col_var.get().strip() or "InvoiceNumber",
             download_dir=self.dl_var.get().strip(),
             channel=CHANNELS.get(self.channel_var.get(), "msedge"),
@@ -315,7 +313,7 @@ class InvoiceBotUI:
             bot = D365InvoiceBot(
                 base_url=cfg["url"], email=cfg["email"], password=cfg["pwd"],
                 company=cfg["company"], menu_item=cfg["menu_item"],
-                view_option=cfg["view_option"], invoice_column=cfg["invoice_column"],
+                invoice_column=cfg["invoice_column"],
                 download_dir=cfg["download_dir"], channel=cfg["channel"],
                 headless=cfg["headless"], slow_mo=600, close_delay=2,
                 debug=cfg["debug"],
@@ -380,7 +378,6 @@ class InvoiceBotUI:
             self.col_var.set(s.get("column", "InvoiceNumber"))
             self.dl_var.set(s.get("download_dir") or self.dl_var.get())
             self.menu_var.set(s.get("menu_item", "CustInvoiceJournal"))
-            self.view_var.set(s.get("view_option", "Invoice/Receipt (GI)"))
             self.channel_var.set(s.get("channel_label", self.channel_var.get()))
             self.headless_var.set(s.get("headless", False))
             self.session_var.set(s.get("use_session", True))
@@ -394,7 +391,7 @@ class InvoiceBotUI:
                 "url": self.url_var.get(), "email": self.email_var.get(),
                 "company": self.company_var.get(), "excel": self.excel_var.get(),
                 "column": self.col_var.get(), "download_dir": self.dl_var.get(),
-                "menu_item": self.menu_var.get(), "view_option": self.view_var.get(),
+                "menu_item": self.menu_var.get(),
                 "channel_label": self.channel_var.get(),
                 "headless": self.headless_var.get(),
                 "use_session": self.session_var.get(),

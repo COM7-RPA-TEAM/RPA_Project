@@ -20,7 +20,7 @@ View Invoice Form → Export เป็น PDF ลงเครื่อง ทำ
 ### A) Desktop UI (แนะนำ) — `run_ui.bat` หรือ `python ui.py`
 - ใส่ **D365 URL** ได้เอง · เลือกแหล่ง Invoice (**Excel** หรือ **พิมพ์เลขที่เอง**)
 - เลือก **โฟลเดอร์ปลายทาง** · ปุ่ม Run/Stop + progress + log สด
-- ตัวเลือกขั้นสูง: Menu item, View option, เบราว์เซอร์, Headless, จำ session
+- ตัวเลือกขั้นสูง: Menu item, เบราว์เซอร์, Headless, จำ session
 
 **Build .exe:** ขยับเลขใน `version.py` → ดับเบิลคลิก `build.bat` → ได้ `dist/InvoiceBot_v<เวอร์ชัน>.exe`
 (ชื่อไฟล์มีเวอร์ชันเพื่อกันการรันไฟล์เก่า · เวอร์ชันโชว์ที่หัวหน้าต่างและบรรทัดแรกของ log)
@@ -47,11 +47,11 @@ View Invoice Form → Export เป็น PDF ลงเครื่อง ทำ
 | `AUTH_STATE` | `invoice_bot/auth_state.json` | ไฟล์ session (ตั้ง `""` เพื่อปิด) |
 | `DEBUG` | `1` | เก็บ screenshot/HTML ที่ `Downloads/Invoices/_debug` |
 
-> View option ค่าปริยาย `"Invoice/Receipt (GI)"` — เปลี่ยนได้ที่ UI/constructor
+> ฟอร์มที่พิมพ์ถูกล็อกเป็น `Invoice/Receipt V2 (GI)` เท่านั้น (ค่าคงที่ `VIEW_OPTION` ใน `bot.py`)
 
 ## flow (verify แล้วกับ UAT)
 อ่านเลขที่ → Login (หรือ session เดิม) → เปิด `?cmp=gi&mi=CustInvoiceJournal` →
-แต่ละใบ: Quick Filter → เลือกแถว → **Invoice** tab → **View** → **Invoice/Receipt (GI)** →
+แต่ละใบ: Quick Filter → เลือกแถว → **Invoice** tab → **View** → **Invoice/Receipt V2 (GI)** →
 รอ "Processing operation" → SSRS viewer กด **Export → PDF** → ดักด้วย `context.on("download")`
 
 ## หมายเหตุทางเทคนิค
