@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """เพิ่มหมายเลขกำกับ (1-5) ลงบน ui_screenshot.png -> ui_annotated.png"""
+import json
 import os
 os.chdir(os.path.dirname(os.path.abspath(__file__)))  # ทำงานในโฟลเดอร์ docs/ เสมอ
 from PIL import Image, ImageDraw, ImageFont
@@ -19,13 +20,10 @@ except Exception:
     font = ImageFont.load_default()
 
 # (หมายเลข, ตำแหน่ง y กึ่งกลางของแถวที่ต้องการชี้)
-badges = [
-    (1, 28),    # D365 URL
-    (2, 80),    # Email + Password
-    (3, 178),   # แหล่งเลขที่ Invoice
-    (4, 421),   # โฟลเดอร์ปลายทาง
-    (5, 586),   # ปุ่มเริ่มดาวน์โหลด
-]
+# อ่านจาก ui_marks.json ที่ capture_ui.py วัดจากหน้าจอจริง
+with open("ui_marks.json", encoding="utf-8") as f:
+    badges = [(int(k), v) for k, v in json.load(f).items()]
+os.remove("ui_marks.json")
 R = 15
 cx = GUT // 2
 for num, cy in badges:
